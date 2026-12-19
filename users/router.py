@@ -34,25 +34,31 @@ router = APIRouter(prefix="/users", tags=["users"])
 async def register(user: UserCreate, db=Depends(get_db), redis=Depends(get_redis)):  # noqa: B008
     email_row = await crud.get_user_by_email(db=db, email=user.email)
     if email_row is not None:
-        raise HTTPException(status_code=409, detail="Email already registered")
+        raise HTTPException(
+            status_code=409,
+            detail={"field": "email", "message": "Email already taken"}
+        )
     
     username_row = await crud.get_user_by_username(db=db, username=user.username)
     if username_row is not None:
-        raise HTTPException(status_code=409, detail="Username already registered")
+        raise HTTPException(
+            status_code=409,
+            detail={"field": "username", "message": "Username already taken"}
+        )
             
     hashed_password = hash_password(password=user.password)
     
     try:
         code = await create_pending_signup(email=user.email, username=user.username, hashed_password=hashed_password, redis_client=redis)
-    except UsernamePendingException:
-        raise HTTPException(
-            status_code=409,
-            detail={"field": "username", "message": "Username already taken"}
-        )
     except EmailPendingException:
         raise HTTPException(
             status_code=409,
             detail={"field": "email", "message": "Email already taken"}
+        )
+    except UsernamePendingException:
+        raise HTTPException(
+            status_code=409,
+            detail={"field": "username", "message": "Username already taken"}
         )
 
     try:
